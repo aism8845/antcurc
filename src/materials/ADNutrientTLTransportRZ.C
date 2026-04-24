@@ -259,7 +259,8 @@ ADNutrientTLTransportRZ::computeQpProperties()
   const ADReal den = num + ADReal(_pow_nut_str_m) + 1e-16;
   const ADReal fa = den > 0.0 ? num / den : ADReal(0.0);
   const ADReal gamma_local = _gamma_n0 * phi * fa;
-  _n_source_ref_nutr[_qp] = J_eff * gamma_local;
+  const ADReal n_gate = n_pos / (n_pos + ADReal(_smooth_eps_c));
+  _n_source_ref_nutr[_qp] = J_eff * gamma_local * n_gate;
 
   _J_nutr_pp[_qp] = MetaPhysicL::raw_value(_J_nutr[_qp]);
   _Jdot_nutr_pp[_qp] = MetaPhysicL::raw_value(_Jdot_nutr[_qp]);

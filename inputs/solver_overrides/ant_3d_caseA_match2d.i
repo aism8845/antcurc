@@ -1,6 +1,6 @@
 # Match the last successful 2D Case A material/transport parameters in 3D.
 
-end_time = 48
+end_time = 30
 
 ke0 = 0.24
 phi0 = 0.08

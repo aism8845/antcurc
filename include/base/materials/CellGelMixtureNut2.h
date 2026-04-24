@@ -80,8 +80,10 @@ private:
 
   // Outputs
   MaterialProperty<Real> & _press_cell;
+  MaterialProperty<Real> & _p_cell;
   MaterialProperty<RankTwoTensor> & _sigma_cell;
   MaterialProperty<RankTwoTensor> & _sigma_pmat;
+  MaterialProperty<RankTwoTensor> & _sigma_gel;
   MaterialProperty<Real> & _eta;
   const MaterialProperty<Real> & _eta_old;
   MaterialProperty<Real> & _ke;
@@ -96,6 +98,12 @@ private:
   MaterialProperty<Real> & _g_phi_ke;
   MaterialProperty<Real> & _gate_total;
   MaterialProperty<Real> & _pressure;
+  MaterialProperty<Real> & _J_Ec;
+  MaterialProperty<Real> & _b_E_cell_trace;
+  MaterialProperty<Real> & _chi_cell;
+  MaterialProperty<Real> & _E_mix_tangent;
+  MaterialProperty<Real> & _dke_dpc;
+  MaterialProperty<Real> & _feedback_strength;
   MaterialProperty<RankTwoTensor> & _dpk1_stress_dn;
 
   const Real _pow_t_str_m;

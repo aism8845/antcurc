@@ -347,8 +347,10 @@ CellGelMixtureNut2::CellGelMixtureNut2(const InputParameters & parameters)
     _bE_pmat(declareProperty<RankTwoTensor>("bE_pmat")),
     _bE_pmat_old(getMaterialPropertyOld<RankTwoTensor>("bE_pmat")),
     _press_cell(declareProperty<Real>("press_cell")),
+    _p_cell(declareProperty<Real>("p_cell")),
     _sigma_cell(declareProperty<RankTwoTensor>("sigma_cell")),
     _sigma_pmat(declareProperty<RankTwoTensor>("sigma_pmat")),
+    _sigma_gel(declareProperty<RankTwoTensor>("sigma_gel")),
     _eta(declareProperty<Real>("eta")),
     _eta_old(getMaterialPropertyOld<Real>("eta")),
     _ke(declareProperty<Real>("ke")),
@@ -363,6 +365,12 @@ CellGelMixtureNut2::CellGelMixtureNut2(const InputParameters & parameters)
     _g_phi_ke(declareProperty<Real>("g_phi_ke")),
     _gate_total(declareProperty<Real>("gate_total")),
     _pressure(declareProperty<Real>("pressure")),
+    _J_Ec(declareProperty<Real>("J_Ec")),
+    _b_E_cell_trace(declareProperty<Real>("b_E_cell_trace")),
+    _chi_cell(declareProperty<Real>("chi_cell")),
+    _E_mix_tangent(declareProperty<Real>("E_mix_tangent")),
+    _dke_dpc(declareProperty<Real>("dke_dpc")),
+    _feedback_strength(declareProperty<Real>("feedback_strength")),
     _dpk1_stress_dn(declarePropertyDerivative<RankTwoTensor>("pk1_stress", "n")),
     _pow_t_str_m(std::pow(std::max(_t_str, 1e-16), _m_exp)),
     _pow_nut_str_m(std::pow(std::max(_nut_str, 1e-16), std::max(_m_nut, 1e-16)))
@@ -425,8 +433,10 @@ CellGelMixtureNut2::initQpStatefulProperties()
   _bE_cell[_qp] = _I;
   _bE_pmat[_qp] = _I;
   _press_cell[_qp] = 0.0;
+  _p_cell[_qp] = 0.0;
   _sigma_cell[_qp].zero();
   _sigma_pmat[_qp].zero();
+  _sigma_gel[_qp].zero();
   _eta[_qp] = 1.0;
   _ke[_qp] = ke_drive_0 * g_phi_init;
   _kT1[_qp] = _k_t;
@@ -438,6 +448,12 @@ CellGelMixtureNut2::initQpStatefulProperties()
   _g_phi_ke[_qp] = g_phi_init;
   _gate_total[_qp] = 1.0;
   _pressure[_qp] = 0.0;
+  _J_Ec[_qp] = 1.0;
+  _b_E_cell_trace[_qp] = 3.0;
+  _chi_cell[_qp] = 0.0;
+  _E_mix_tangent[_qp] = 3.0 * (phi_init * _G_cell + (1.0 - phi_init) * _G_gel);
+  _dke_dpc[_qp] = 0.0;
+  _feedback_strength[_qp] = 0.0;
   _pk1_stress[_qp].zero();
   _dpk1_stress_dn[_qp].zero();
 }
@@ -502,7 +518,9 @@ CellGelMixtureNut2::computeQpProperties()
   _GI_cell[_qp] = _GI_cell_old[_qp] + dt * GI_cell_dot_nph;
   _bE_cell[_qp] = F_np1 * _GI_cell[_qp] * F_np1.transpose();
   _sigma_cell[_qp] = cellStress(_bE_cell[_qp], _I, _G_cell, _K_cell);
+  _J_Ec[_qp] = jeFromBE(_bE_cell[_qp]);
   _press_cell[_qp] = _sigma_cell[_qp].trace() / 3.0;
+  _p_cell[_qp] = _press_cell[_qp];
   const Real gp_here = gpGate(_press_cell[_qp], _p_star, _press_gate_smooth);
   _kh[_qp] = kh_nph;
   _eta[_qp] = _eta_old[_qp] * std::exp(_kh[_qp] * dt);
@@ -549,6 +567,7 @@ CellGelMixtureNut2::computeQpProperties()
   _bE_pmat[_qp] = F_np1 * _GI_pmat[_qp] * F_np1.transpose();
   const Real Kg_eff = kgEffFromPhi(_G_gel, _phi_cell[_qp], _phi_bulk_floor, _phi_max);
   _sigma_pmat[_qp] = gelStress(_bE_pmat[_qp], _I, _G_gel, Kg_eff, _Im, _gent_lock_floor);
+  _sigma_gel[_qp] = _sigma_pmat[_qp];
   _k_diss[_qp] = ellisRate(vonMises(_sigma_pmat[_qp]), _kD0, _kDinf, _sig_yield, _n_kD);
 
   _J_mix[_qp] = F_np1.det();
@@ -560,6 +579,29 @@ CellGelMixtureNut2::computeQpProperties()
   _gp[_qp] = gp_here;
   _g_phi_ke[_qp] = g_phi_here;
   _gate_total[_qp] = fa_here * gp_here;
+
+  const Real b_ip = 0.5 * (_bE_cell[_qp](0, 0) + _bE_cell[_qp](1, 1));
+  const Real b_zz = _bE_cell[_qp](2, 2);
+  _b_E_cell_trace[_qp] = _bE_cell[_qp].trace();
+  _chi_cell[_qp] =
+      std::abs(b_ip - b_zz) / std::max(2.0 * b_ip + b_zz, tiny_value);
+
+  const Real E_cell_eff = 3.0 * _G_cell;
+  const Real E_gel_eff = 3.0 * _G_gel;
+  _E_mix_tangent[_qp] =
+      _phi_cell[_qp] * E_cell_eff + (1.0 - _phi_cell[_qp]) * E_gel_eff;
+
+  if (_p_cell[_qp] < 0.0 && std::abs(_p_star) > 1e-6)
+    _dke_dpc[_qp] = _ke[_qp] * (-2.0 * _p_cell[_qp] / (_p_star * _p_star));
+  else
+    _dke_dpc[_qp] = 0.0;
+
+  const Real delta_E = E_cell_eff - E_gel_eff;
+  const Real E_local = std::max(_E_mix_tangent[_qp], 1e-6);
+  const Real ke_safe = std::max(_ke[_qp], 1e-12);
+  _feedback_strength[_qp] =
+      _phi_cell[_qp] * (delta_E / E_local) * std::abs(_dke_dpc[_qp]) / ke_safe;
+
   _dpk1_stress_dn[_qp].zero();
 
   ComputeLagrangianStressPK1::computeQpProperties();
@@ -571,6 +613,7 @@ CellGelMixtureNut2::computeQpCauchyStress()
   _cauchy_stress[_qp] =
       _phi_cell[_qp] * _sigma_cell[_qp] + (1.0 - _phi_cell[_qp]) * _sigma_pmat[_qp];
   _pressure[_qp] = _cauchy_stress[_qp].trace() / 3.0;
+  _sigma_gel[_qp] = _sigma_pmat[_qp];
 }
 
 void
