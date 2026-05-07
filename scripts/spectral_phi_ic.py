@@ -15,8 +15,8 @@ DEFAULT_PHI0 = 0.08
 DEFAULT_APHI = 0.01
 DEFAULT_SEED = 12345
 DEFAULT_NMODES = 3000
-CLIP_MIN = 0.005
-CLIP_MAX = 0.50
+CLIP_MIN = 0.0
+CLIP_MAX = 0.90
 WHITE_THRESHOLD_MM = 0.005
 
 
@@ -47,7 +47,14 @@ def _rescale(phi_raw: np.ndarray, phi0: float, aphi: float) -> np.ndarray:
 
 
 def _generate_white(n_nodes: int, rng: np.random.Generator) -> np.ndarray:
-    return rng.standard_normal(n_nodes)
+    half = n_nodes // 2
+    vals = rng.standard_normal(half)
+    if n_nodes % 2:
+        raw = np.concatenate([vals, -vals, np.zeros(1)])
+    else:
+        raw = np.concatenate([vals, -vals])
+    rng.shuffle(raw)
+    return raw
 
 
 def _generate_correlated(coords: np.ndarray,

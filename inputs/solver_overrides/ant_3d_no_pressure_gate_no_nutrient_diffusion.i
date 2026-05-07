@@ -1,6 +1,7 @@
 [Materials]
   [mix]
     gate_gp_on_ke = false
+    gate_fa_on_ke = false
   []
   [nut]
     D_nutrient = 0

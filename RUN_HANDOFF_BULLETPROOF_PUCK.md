@@ -42,6 +42,8 @@ Each production run must produce, at minimum:
 - `cp/`: checkpoint directory under `${OUTDIR}`, not scratch.
 - `slurm_*.out`: Slurm log containing console postprocessor fallback rows for `V_over_V0_solver` and `dV_over_V0_solver`.
 
+For checkpoint restarts, `scripts/run_puck_case_3d.sh` now auto-appends a unique continuation suffix such as `_cont_<jobid>` to all output file bases unless `OUTPUT_SUFFIX` is explicitly set. That prevents restart runs from overwriting the original `puck_out.e` and CSV history in the same folder.
+
 Do not accept a run setup unless `puck_out.e`, at least one CSV, and `cp/` are all configured to write under `${OUTDIR}` before submission.
 
 ## Correct output override for future runs

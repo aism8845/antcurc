@@ -1,4 +1,7 @@
 [Materials]
+  [mix]
+    gate_fa_on_ke = false
+  []
   [nut]
     D_nutrient = 0
     D_floor = 0

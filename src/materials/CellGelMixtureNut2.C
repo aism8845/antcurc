@@ -198,12 +198,6 @@ kgEffFromPhi(const Real G_gel, const Real phi_cell, const Real phi_bulk_floor, c
 }
 
 Real
-phiDot(const Real phi_cell, const Real ke, const Real k_ap)
-{
-  return phi_cell * (1.0 - phi_cell) * ke - phi_cell * k_ap;
-}
-
-Real
 phiFromRefAndJ(const Real phi_ref, const Real J, const Real phi_max)
 {
   const Real phi_ref_safe = clampPhi(phi_ref, tiny_value, phi_max);
@@ -238,7 +232,7 @@ CellGelMixtureNut2::validParams()
   params.addParam<Real>("m_kD", -1.0, "Deprecated alias for n_kD.");
 
   params.addRequiredParam<Real>("phi_cell_0", "Initial referential cell volume fraction phi_ref.");
-  params.addParam<Real>("k_ap", 0.0, "Referential cell-fraction loss rate.");
+  params.addParam<Real>("k_ap", 0.0, "Deprecated no-op; phi_cell_ref is fixed.");
   params.addParam<Real>("epsilon", 1e-8, "Finite-difference perturbation for dS/dE.");
 
   params.addParam<Real>(
@@ -310,7 +304,6 @@ CellGelMixtureNut2::CellGelMixtureNut2(const InputParameters & parameters)
     _sig_yield(getParam<Real>("sig_yield")),
     _n_kD(getParam<Real>("m_kD") > 0.0 ? getParam<Real>("m_kD") : getParam<Real>("n_kD")),
     _phi_cell_0(getParam<Real>("phi_cell_0")),
-    _k_ap(getParam<Real>("k_ap")),
     _epsilon(getParam<Real>("epsilon")),
     _press_gate_smooth(getParam<Real>("press_gate_smooth")),
     _nut_str(getParam<Real>("nut_str")),
@@ -526,17 +519,11 @@ CellGelMixtureNut2::computeQpProperties()
   _eta[_qp] = _eta_old[_qp] * std::exp(_kh[_qp] * dt);
   _kT1[_qp] = _k_t;
 
-  // Evolve the referential fraction, then reconstruct the current fraction from J.
-  const Real phi_ref_dot_old = phiDot(phi_ref_old, _ke_old[_qp], _k_ap);
-  const Real phi_ref_predictor = clampPhi(phi_ref_old + dt * phi_ref_dot_old, tiny_value, _phi_max);
-  const Real phi_ref_dot_predictor = phiDot(phi_ref_predictor, ke_nph, _k_ap);
-  const Real phi_ref_new =
-      clampPhi(phi_ref_old + 0.5 * dt * (phi_ref_dot_old + phi_ref_dot_predictor), tiny_value, _phi_max);
-  const Real phi_ref_mid = clampPhi(0.5 * (phi_ref_old + phi_ref_new), tiny_value, _phi_max);
-  _phi_cell_ref[_qp] = phi_ref_new;
+  // phi_cell_ref is the fixed referential texture. Current phi follows from deformation.
+  _phi_cell_ref[_qp] = phi_ref_old;
 
-  const Real phi_mid = phiFromRefAndJ(phi_ref_mid, J_nph, _phi_max);
-  _phi_cell[_qp] = phiFromRefAndJ(phi_ref_new, J_np1, _phi_max);
+  const Real phi_mid = phiFromRefAndJ(phi_ref_old, J_nph, _phi_max);
+  _phi_cell[_qp] = phiFromRefAndJ(phi_ref_old, J_np1, _phi_max);
   const Real g_phi_here =
       _gate_phi_on_ke ? phiGateKe(_phi_cell[_qp], _phi_gate_start, _phi_gate_end, _phi_max) : 1.0;
   _ke[_qp] = ke_drive * (_gate_fa_on_ke ? fa_here : 1.0) * (_gate_gp_on_ke ? gp_here : 1.0) *
@@ -690,15 +677,8 @@ CellGelMixtureNut2::computeQpPK1Stress()
     const RankTwoTensor bE_cell_trial = F_trial * GI_cell_trial * F_trial.transpose();
     const RankTwoTensor sigma_cell_trial = cellStress(bE_cell_trial, _I, _G_cell, _K_cell);
 
-    const Real phi_ref_dot_old = phiDot(phi_ref_old, _ke_old[_qp], _k_ap);
-    const Real phi_ref_predictor = clampPhi(phi_ref_old + dt * phi_ref_dot_old, tiny_value, _phi_max);
-    const Real phi_ref_dot_predictor = phiDot(phi_ref_predictor, ke_trial_nph, _k_ap);
-    const Real phi_ref_trial =
-        clampPhi(phi_ref_old + 0.5 * dt * (phi_ref_dot_old + phi_ref_dot_predictor), tiny_value, _phi_max);
-    const Real phi_ref_trial_mid = clampPhi(0.5 * (phi_ref_old + phi_ref_trial), tiny_value, _phi_max);
-
-    const Real phi_trial_mid = phiFromRefAndJ(phi_ref_trial_mid, J_trial_nph, _phi_max);
-    const Real phi_trial = phiFromRefAndJ(phi_ref_trial, J_trial, _phi_max);
+    const Real phi_trial_mid = phiFromRefAndJ(phi_ref_old, J_trial_nph, _phi_max);
+    const Real phi_trial = phiFromRefAndJ(phi_ref_old, J_trial, _phi_max);
 
     const Real bE_pmat_n_inv_trace =
         smoothMax(_bE_pmat_old[_qp].inverse().trace(), tiny_value, tiny_value);

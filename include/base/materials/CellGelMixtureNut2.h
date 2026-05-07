@@ -31,7 +31,6 @@ private:
   const Real _sig_yield;
   const Real _n_kD;
   const Real _phi_cell_0;
-  const Real _k_ap;
   const Real _epsilon;
   const Real _press_gate_smooth;
   const Real _nut_str;

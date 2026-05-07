@@ -8,8 +8,8 @@ ke0 = 0.3
 p_star = 1.0
 k_t = 0.0
 
-G_gel = 0.10
-Im = 100.0
+G_gel = 0.01
+Im = 40.0
 kD0 = 0.0
 kDinf = 0.0
 sig_yield = 1.0
@@ -21,7 +21,7 @@ epsilon = 1e-7
 
 nut_str = 0.005
 m_nut = 3
-D_nutrient = 10
+D_nutrient = 2.5
 D_floor = 1.0
 gamma_n0 = 150
 phi_max = 0.9
